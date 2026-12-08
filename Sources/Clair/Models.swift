@@ -31,7 +31,6 @@ final class ClairModel: ObservableObject {
     @Published var busy: String?
     private let prefs = Prefs.shared
 
-    var junkTotal: Int64 { junk.reduce(0) { $0 + $1.total } }
     var selectedJunkTotal: Int64 { junk.flatMap(\.items).filter { selectedJunk.contains($0.id) }.reduce(0) { $0 + $1.size } }
 
     // MARK: Cleanup

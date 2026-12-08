@@ -12,8 +12,6 @@ struct JunkCategory: Identifiable, Hashable {
     let selectedByDefault: Bool
     /// Caches can be deleted directly (when allowed in Settings); everything else goes to the Trash.
     let isCache: Bool
-    /// Emptying the Trash is always a real deletion.
-    var isTrash: Bool { id == "trash" }
 
     static var all: [JunkCategory] {
         [

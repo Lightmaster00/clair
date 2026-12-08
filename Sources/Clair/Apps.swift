@@ -44,10 +44,6 @@ enum AppCatalog {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    static func lastUsed(_ url: URL) -> Date? {
-        guard let item = MDItemCreateWithURL(nil, url as CFURL) else { return nil }
-        return MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
-    }
 }
 
 /// Files an app leaves around in ~/Library.
