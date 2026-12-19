@@ -66,23 +66,52 @@ enum Leftovers {
             "Library/Logs/\(name)",
             "Library/Logs/\(bundleID)",
         ]
-        if name.isEmpty || name.count < 3 {
-            // A too-short name would match unrelated folders.
+        if name.isEmpty || name.count < 3 || !isSafeComponent(name) {
+            // A too-short name would match unrelated folders; a name holding "/" or
+            // starting with "." (an app can call itself "../../Documents") would
+            // point outside ~/Library.
             paths.removeAll { $0.hasSuffix("/\(name)") }
         }
+        // The bundle ID is read from the app too: the same rule applies.
+        guard isSafeComponent(bundleID) else { return paths.filter { !$0.contains(bundleID) } }
         return paths
     }
 
+    /// A single path component that cannot leave the folder it is appended to.
+    static func isSafeComponent(_ s: String) -> Bool {
+        !s.isEmpty && !s.hasPrefix(".") && !s.contains("/") && !s.contains(":") && !s.contains("\0")
+    }
+
+    /// Whether a file name names this bundle ID as whole dot-separated parts:
+    /// "com.vendor.App" is in "TEAMID.com.vendor.App" and "com.vendor.App.helper.plist",
+    /// never in "com.vendor.AppBeta".
+    static func mentions(_ fileName: String, bundleID: String) -> Bool {
+        let parts = fileName.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        let id = bundleID.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        guard !id.isEmpty, parts.count >= id.count else { return false }
+        for start in 0...(parts.count - id.count) where Array(parts[start..<(start + id.count)]) == id {
+            return true
+        }
+        return false
+    }
+
     /// Existing leftovers for an app, plus launch agents and ByHost preferences that name its bundle ID.
-    static func find(bundleID: String, name: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
+    /// `otherInstalledIDs`: bundle IDs of the other installed apps. A file that names one of them
+    /// with a longer ID ("com.vendor.App.Beta" when removing "com.vendor.App") is theirs and is kept.
+    static func find(bundleID: String, name: String, otherInstalledIDs: [String] = [],
+                     home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
         let fm = FileManager.default
         var found = candidates(bundleID: bundleID, name: name)
             .map { home.appendingPathComponent($0) }
             .filter { fm.fileExists(atPath: $0.path) }
+        guard isSafeComponent(bundleID) else { return found }
+        let longerIDs = otherInstalledIDs.filter { $0 != bundleID && mentions($0, bundleID: bundleID) }
         for folder in ["Library/LaunchAgents", "Library/Preferences/ByHost", "Library/Group Containers"] {
             let dir = home.appendingPathComponent(folder)
-            for item in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-            where item.lastPathComponent.contains(bundleID) {
+            for item in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] {
+                let fileName = item.lastPathComponent
+                guard mentions(fileName, bundleID: bundleID),
+                      !longerIDs.contains(where: { mentions(fileName, bundleID: $0) }) else { continue }
                 found.append(item)
             }
         }

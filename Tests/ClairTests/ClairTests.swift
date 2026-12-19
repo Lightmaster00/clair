@@ -36,6 +36,33 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(Leftovers.candidates(bundleID: "com.x.Go", name: "Go").contains("Library/Application Support/Go"))
     }
 
+    func testNamesThatWouldLeaveLibraryAreIgnored() {
+        let c = Leftovers.candidates(bundleID: "com.evil.app", name: "../../Documents")
+        XCTAssertFalse(c.contains { $0.contains("..") })
+        XCTAssertFalse(Leftovers.candidates(bundleID: "com.x.y", name: ".Trash").contains { $0.hasSuffix("/.Trash") })
+        XCTAssertTrue(Leftovers.candidates(bundleID: "../../Desktop", name: "Tool").allSatisfy { !$0.contains("Desktop") })
+    }
+
+    func testMentionsMatchesWholeParts() {
+        XCTAssertTrue(Leftovers.mentions("TEAMID.com.vendor.App", bundleID: "com.vendor.App"))
+        XCTAssertTrue(Leftovers.mentions("com.vendor.App.helper.plist", bundleID: "com.vendor.App"))
+        XCTAssertFalse(Leftovers.mentions("com.vendor.AppBeta.plist", bundleID: "com.vendor.App"))
+        XCTAssertFalse(Leftovers.mentions("org.com.vendor", bundleID: "com.vendor.App"))
+    }
+
+    func testFindKeepsFilesOfAnotherInstalledApp() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("clair-\(UUID().uuidString)")
+        let agents = home.appendingPathComponent("Library/LaunchAgents")
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        for file in ["com.vendor.App.agent.plist", "com.vendor.App.Beta.agent.plist", "com.vendor.AppOther.plist"] {
+            try Data().write(to: agents.appendingPathComponent(file))
+        }
+        let found = Leftovers.find(bundleID: "com.vendor.App", name: "App",
+                                   otherInstalledIDs: ["com.vendor.App", "com.vendor.App.Beta"], home: home)
+        XCTAssertEqual(found.map(\.lastPathComponent), ["com.vendor.App.agent.plist"])
+    }
+
     func testBundleIDShape() {
         XCTAssertTrue(Leftovers.looksLikeBundleID("com.spotify.client"))
         XCTAssertFalse(Leftovers.looksLikeBundleID("Google"))

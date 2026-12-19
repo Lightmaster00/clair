@@ -98,7 +98,8 @@ final class ClairModel: ObservableObject {
     }
 
     func uninstall(_ app: InstalledApp) {
-        let leftovers = Leftovers.find(bundleID: app.bundleID, name: app.name)
+        let leftovers = Leftovers.find(bundleID: app.bundleID, name: app.name,
+                                       otherInstalledIDs: apps.map(\.bundleID))
         let detail = S.uninstallDetail(leftovers.count) + (leftovers.isEmpty ? "" : "\n\n" + leftovers.prefix(8).map { "• " + $0.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }.joined(separator: "\n"))
         guard confirm(S.uninstallConfirm(app.name), detail, button: S.uninstall) else { return }
         for running in NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID) { running.terminate() }
