@@ -96,6 +96,20 @@ enum S {
     static var navCleanup: String { tr("Cleanup", "Nettoyage", "Limpieza", "Bereinigung", "クリーンアップ") }
     static var navLargeFiles: String { tr("Large & Old Files", "Gros et vieux fichiers", "Archivos grandes y antiguos", "Große & alte Dateien", "大きく古いファイル") }
     static var navLeftovers: String { tr("Leftovers", "Restes", "Restos", "Reste", "残りファイル") }
+    static var navDuplicates: String { tr("Duplicates", "Doublons", "Duplicados", "Duplikate", "重複ファイル") }
+    static var duplicatesSubtitle: String { tr("Files with exactly the same content in your folders (1 MB and more).", "Les fichiers au contenu identique dans vos dossiers (1 Mo et plus).", "Archivos con el mismo contenido en tus carpetas (1 MB o más).", "Dateien mit genau gleichem Inhalt in deinen Ordnern (ab 1 MB).", "フォルダ内で内容がまったく同じファイル（1 MB 以上）。") }
+    static func duplicatesFound(_ n: Int, _ bytes: String) -> String { tr("\(n) groups · \(bytes) to free by keeping one of each", "\(n) groupes · \(bytes) à libérer en gardant un exemplaire de chaque", "\(n) grupos · \(bytes) a liberar", "\(n) Gruppen · \(bytes) frei, wenn je eine bleibt", "\(n) グループ・各 1 つ残すと \(bytes) 空きます") }
+    static func trashCopies(_ n: Int) -> String { tr("Trash \(n) Copies", "Mettre \(n) copies à la Corbeille", "Mover \(n) copias a la Papelera", "\(n) Kopien in den Papierkorb", "\(n) 件をゴミ箱へ") }
+    static var oldest: String { tr("oldest", "le plus ancien", "el más antiguo", "älteste", "最も古い") }
+    static var noDuplicates: String { tr("No duplicates found.", "Aucun doublon trouvé.", "No hay duplicados.", "Keine Duplikate gefunden.", "重複は見つかりませんでした。") }
+    static var weeklyHeader: String { tr("Weekly cleanup", "Nettoyage hebdomadaire", "Limpieza semanal", "Wöchentliche Reinigung", "毎週のクリーンアップ") }
+    static var weeklyToggle: String { tr("Clean caches and logs every week", "Nettoyer caches et journaux chaque semaine", "Limpiar cachés y registros cada semana", "Caches und Protokolle jede Woche bereinigen", "キャッシュとログを毎週削除") }
+    static var weeklyDay: String { tr("Day", "Jour", "Día", "Tag", "曜日") }
+    static var weeklyHour: String { tr("Time", "Heure", "Hora", "Uhrzeit", "時刻") }
+    static var weeklyLast: String { tr("Last cleanup", "Dernier nettoyage", "Última limpieza", "Letzte Reinigung", "前回") }
+    static var weeklyNote: String { tr("Only app caches, logs and developer caches; never the Trash, Mail attachments or iPhone backups. Runs while Clair is open (a missed week catches up), then a notification tells what was freed.", "Seulement les caches d'apps, journaux et caches de développement ; jamais la Corbeille, les pièces jointes de Mail ni les sauvegardes d'iPhone. Se lance quand Clair est ouvert (une semaine manquée est rattrapée), puis une notification indique ce qui a été libéré.", "Solo cachés de apps, registros y cachés de desarrollo; nunca la Papelera, adjuntos de Mail ni copias de iPhone. Se ejecuta con Clair abierto y avisa de lo liberado.", "Nur App-Caches, Protokolle und Entwickler-Caches; nie Papierkorb, Mail-Anhänge oder iPhone-Backups. Läuft, solange Clair offen ist, und meldet den freigegebenen Platz.", "アプリのキャッシュ・ログ・開発用キャッシュのみ。ゴミ箱、メール添付、iPhone バックアップは対象外。Clair の起動中に実行し、空いた容量を通知します。") }
+    static var autoCleanDone: String { tr("Weekly cleanup done", "Nettoyage hebdomadaire terminé", "Limpieza semanal hecha", "Wöchentliche Reinigung erledigt", "毎週のクリーンアップ完了") }
+    static func autoCleanFreed(_ s: String) -> String { tr("\(s) freed.", "\(s) libérés.", "\(s) liberados.", "\(s) freigegeben.", "\(s) 空きました。") }
     static var navMaintenance: String { tr("Maintenance", "Maintenance", "Mantenimiento", "Wartung", "メンテナンス") }
     static var navOptimization: String { tr("Optimization", "Optimisation", "Optimización", "Optimierung", "最適化") }
     static var navSmartScan: String { tr("Smart Scan", "Analyse", "Análisis", "Smart Scan", "スマートスキャン") }

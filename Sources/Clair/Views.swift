@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Screen: String, CaseIterable, Identifiable {
-    case smartScan, cleanup, largeFiles, spaceLens, uninstaller, leftovers, updates, optimization, maintenance
+    case smartScan, cleanup, largeFiles, duplicates, spaceLens, uninstaller, leftovers, updates, optimization, maintenance
     var id: String { rawValue }
 
     var title: String {
@@ -10,6 +10,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .smartScan: return S.navSmartScan
         case .cleanup: return S.navCleanup
         case .largeFiles: return S.navLargeFiles
+        case .duplicates: return S.navDuplicates
         case .spaceLens: return S.navSpaceLens
         case .uninstaller: return S.navUninstaller
         case .leftovers: return S.navLeftovers
@@ -24,6 +25,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .smartScan: return "sparkles"
         case .cleanup: return "bubbles.and.sparkles"
         case .largeFiles: return "doc.on.doc"
+        case .duplicates: return "square.on.square"
         case .spaceLens: return "chart.pie"
         case .uninstaller: return "trash.square"
         case .leftovers: return "puzzlepiece.extension"
@@ -46,7 +48,7 @@ struct MainView: View {
                     Label(Screen.smartScan.title, systemImage: Screen.smartScan.symbol).tag(Screen.smartScan)
                 }
                 Section(S.sectionCleanup) {
-                    ForEach([Screen.cleanup, .largeFiles, .spaceLens]) { s in Label(s.title, systemImage: s.symbol).tag(s) }
+                    ForEach([Screen.cleanup, .largeFiles, .duplicates, .spaceLens]) { s in Label(s.title, systemImage: s.symbol).tag(s) }
                 }
                 Section(S.sectionApps) {
                     ForEach([Screen.uninstaller, .leftovers, .updates]) { s in Label(s.title, systemImage: s.symbol).tag(s) }
@@ -62,6 +64,7 @@ struct MainView: View {
                 case .smartScan: SmartScanView(model: model, go: { screen = $0 })
                 case .cleanup: CleanupView(model: model)
                 case .largeFiles: LargeFilesView(model: model)
+                case .duplicates: DuplicatesView()
                 case .spaceLens: SpaceLensView()
                 case .uninstaller: UninstallerView(model: model)
                 case .leftovers: LeftoversView(model: model)
@@ -646,5 +649,94 @@ struct MenuBarView: View {
             try? FileManager.default.removeItem(at: item)
         }
         stats.refresh()
+    }
+}
+
+// MARK: - Duplicates
+
+@MainActor
+struct DuplicatesView: View {
+    @State private var groups: [DuplicateGroup] = []
+    @State private var selected = Set<URL>()
+    @State private var scanning = false
+    @State private var scanned = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: S.navDuplicates, subtitle: S.duplicatesSubtitle) {
+                HStack {
+                    if scanning { ProgressView().controlSize(.small) }
+                    Button(S.scan) { scan() }.disabled(scanning)
+                    Button(S.trashCopies(selected.count)) { trash() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(selected.isEmpty)
+                }
+            }
+            if !groups.isEmpty {
+                Text(S.duplicatesFound(groups.count, Bytes.format(groups.reduce(0) { $0 + $1.wasted })))
+                    .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.bottom, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            List {
+                ForEach(groups) { group in
+                    Section("\(Bytes.format(group.size)) × \(group.files.count)") {
+                        ForEach(Array(group.files.enumerated()), id: \.element) { index, url in
+                            HStack {
+                                Toggle("", isOn: Binding(get: { selected.contains(url) }, set: { on in
+                                    if on { selected.insert(url) } else { selected.remove(url) }
+                                }))
+                                .labelsHidden()
+                                // Never every copy of a group: one always stays.
+                                .disabled(!selected.contains(url) && group.files.filter { selected.contains($0) }.count == group.files.count - 1)
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 16, height: 16)
+                                VStack(alignment: .leading) {
+                                    Text(url.lastPathComponent).lineLimit(1)
+                                    Text(url.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if index == 0 { Text(S.oldest).font(.caption).foregroundStyle(.secondary) }
+                            }
+                            .contextMenu { Button(S.revealInFinder) { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
+                        }
+                    }
+                }
+            }
+            .overlay {
+                if groups.isEmpty && !scanning { Text(scanned ? S.noDuplicates : S.pressScan).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private func scan() {
+        scanning = true
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { DuplicateFinder.groups(DuplicateFinder.candidates()) }.value
+            groups = found
+            // Every copy but the oldest, ready to go.
+            selected = DuplicateFinder.extraCopies(found)
+            scanning = false
+            scanned = true
+        }
+    }
+
+    private func trash() {
+        let urls = Array(selected)
+        let alert = NSAlert()
+        alert.messageText = S.trashFilesConfirm(urls.count)
+        alert.informativeText = S.trashFirstNote
+        alert.addButton(withTitle: S.moveToTrash)
+        alert.addButton(withTitle: S.cancel)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        NSWorkspace.shared.recycle(urls) { done, _ in
+            DispatchQueue.main.async {
+                let gone = Set(done.keys)
+                selected.subtract(gone)
+                groups = groups.compactMap { g in
+                    let left = g.files.filter { !gone.contains($0) }
+                    return left.count > 1 ? DuplicateGroup(size: g.size, files: left) : nil
+                }
+            }
+        }
     }
 }
