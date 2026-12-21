@@ -9,11 +9,12 @@ enum CleanupSchedule {
 
     /// The last moment the cleanup should have run: this week's chosen day and hour, or last week's.
     static func lastSlot(before now: Date, weekday: Int, hour: Int, calendar: Calendar = .current) -> Date? {
+        // Searching back from just after now counts a slot that is exactly now.
         var c = DateComponents()
         c.weekday = weekday
         c.hour = hour
         c.minute = 0
-        return calendar.nextDate(after: now, matching: c, matchingPolicy: .nextTime, direction: .backward)
+        return calendar.nextDate(after: now.addingTimeInterval(1), matching: c, matchingPolicy: .nextTime, direction: .backward)
     }
 
     /// Due when the latest slot has passed and the cleanup hasn't run since (a Mac asleep at that moment catches up).
